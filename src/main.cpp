@@ -1,162 +1,200 @@
 #include <iostream>
-#include <memory>
-#include <limits>
 #include <string>
-#include <cstdlib>
+#include <limits>
+#include <cmath>
+using namespace std;
 
 constexpr double MONTO_MAXIMO = 1000000.0;
 
+// 1. INTERFAZ BASE (PRODUCTO ABSTRACTO)
 class MetodoPago {
 public:
-    virtual ~MetodoPago() = default;
-    virtual bool procesarPago(double monto, std::string& comprobante) const = 0;
-    virtual std::string nombre() const = 0;
+    virtual ~MetodoPago() {}
+    virtual bool procesarCobro(double monto, string& folio) = 0;
 };
 
+// 2. CLASES CONCRETAS (PRODUCTOS CONCRETOS)
 class PagoConTarjeta : public MetodoPago {
 public:
-    bool procesarPago(double monto, std::string& comprobante) const override {
-        comprobante = "TARJ-" + std::to_string(static_cast<long long>(monto * 100));
-        std::cout << "[Tarjeta] Cobro aprobado por RD$ " << monto
-                  << " | Folio: " << comprobante << "\n";
+    bool procesarCobro(double monto, string& folio) override {
+        if (monto <= 0) {
+            cout << "[Error] El monto a cobrar con tarjeta debe ser mayor a RD$0." << endl;
+            return false;
+        }
+        if (monto > MONTO_MAXIMO) {
+            cout << "[Error] El monto excede el limite permitido de RD$" << MONTO_MAXIMO << " con Tarjeta." << endl;
+            return false;
+        }
+        folio = "TARJ-" + to_string(static_cast<long long>(monto * 100));
+        cout << "-> Verificando fondos en terminal..." << endl;
+        cout << "-> Pago de RD$" << monto << " aprobado exitosamente con Tarjeta. Folio: " << folio << endl;
         return true;
-    }
-
-    std::string nombre() const override {
-        return "Tarjeta";
     }
 };
 
 class PagoConTransferencia : public MetodoPago {
 public:
-    bool procesarPago(double monto, std::string& comprobante) const override {
-        comprobante = "TRANS-" + std::to_string(static_cast<long long>(monto * 100));
-        std::cout << "[Transferencia] Validacion registrada por RD$ " << monto
-                  << " | Folio: " << comprobante << "\n";
+    bool procesarCobro(double monto, string& folio) override {
+        if (monto <= 0) {
+            cout << "[Error] El monto de la transferencia no es valido." << endl;
+            return false;
+        }
+        if (monto > MONTO_MAXIMO) {
+            cout << "[Error] El monto excede el limite permitido de RD$" << MONTO_MAXIMO << " por Transferencia." << endl;
+            return false;
+        }
+        folio = "TRANS-" + to_string(static_cast<long long>(monto * 100));
+        cout << "-> Validando referencia bancaria..." << endl;
+        cout << "-> Pago de RD$" << monto << " registrado mediante Transferencia. Folio: " << folio << endl;
         return true;
     }
+};
 
-    std::string nombre() const override {
-        return "Transferencia";
+// 3. FABRICA ABSTRACTA (FACTORY METHOD)
+class FabricaDePagos {
+public:
+    virtual MetodoPago* crearPago() = 0;
+    virtual ~FabricaDePagos() {}
+};
+
+// 4. FABRICAS CONCRETAS
+class FabricaPagoTarjeta : public FabricaDePagos {
+public:
+    MetodoPago* crearPago() override {
+        return new PagoConTarjeta();
     }
 };
 
-class FabricaPago {
+class FabricaPagoTransferencia : public FabricaDePagos {
 public:
-    virtual ~FabricaPago() = default;
-    virtual std::unique_ptr<MetodoPago> crearMetodoPago() const = 0;
-};
-
-class FabricaTarjeta : public FabricaPago {
-public:
-    std::unique_ptr<MetodoPago> crearMetodoPago() const override {
-        return std::make_unique<PagoConTarjeta>();
+    MetodoPago* crearPago() override {
+        return new PagoConTransferencia();
     }
 };
 
-class FabricaTransferencia : public FabricaPago {
-public:
-    std::unique_ptr<MetodoPago> crearMetodoPago() const override {
-        return std::make_unique<PagoConTransferencia>();
+// Helper para limpiar entrada si escriben letras en vez de numeros
+bool leerEntero(int& valor) {
+    if (cin >> valor) {
+        return true;
     }
-};
-
-bool esMontoValido(double monto) {
-    return monto > 0.0 && monto <= MONTO_MAXIMO;
+    cin.clear();
+    cin.ignore(numeric_limits<streamsize>::max(), '\n');
+    return false;
 }
 
-std::unique_ptr<FabricaPago> obtenerFabrica(int opcion) {
-    if (opcion == 1) {
-        return std::make_unique<FabricaTarjeta>();
+bool leerMonto(double& valor) {
+    if (cin >> valor) {
+        return true;
     }
-    if (opcion == 2) {
-        return std::make_unique<FabricaTransferencia>();
-    }
-    return nullptr;
+    cin.clear();
+    cin.ignore(numeric_limits<streamsize>::max(), '\n');
+    return false;
 }
 
-bool ejecutarValidacion(int opcion, double monto) {
-    if (!esMontoValido(monto)) {
-        std::cout << "Monto invalido o fuera del limite permitido (max RD$ "
-                  << MONTO_MAXIMO << ").\n";
-        return false;
-    }
+// --- PRUEBAS UNITARIAS Y DE INTEGRACION (UNIDAD III / CI) ---
+bool ejecutarPruebasAutomaticas() {
+    bool todoOk = true;
+    string folio;
 
-    auto fabrica = obtenerFabrica(opcion);
-    if (!fabrica) {
-        std::cout << "Metodo de pago no valido.\n";
-        return false;
-    }
+    cout << "\n=== EJECUTANDO PRUEBAS UNITARIAS Y DE INTEGRACION ===" << endl;
 
-    auto metodo = fabrica->crearMetodoPago();
-    std::string comprobante;
-    return metodo->procesarPago(monto, comprobante);
+    // Prueba unitaria 1: PagoConTarjeta con monto valido
+    PagoConTarjeta tarjeta;
+    bool r1 = tarjeta.procesarCobro(2000, folio);
+    cout << "[CP-01 Tarjeta valida 2000] " << (r1 ? "PASS" : "FAIL") << endl;
+    if (!r1) todoOk = false;
+
+    // Prueba unitaria 2: PagoConTransferencia con monto valido
+    PagoConTransferencia transf;
+    bool r2 = transf.procesarCobro(1500, folio);
+    cout << "[CP-02 Transferencia valida 1500] " << (r2 ? "PASS" : "FAIL") << endl;
+    if (!r2) todoOk = false;
+
+    // Prueba unitaria 3: Monto invalido (cero y negativo)
+    bool r3a = tarjeta.procesarCobro(0, folio);
+    bool r3b = transf.procesarCobro(-500, folio);
+    bool r3 = (!r3a && !r3b);
+    cout << "[CP-03 Montos invalidos 0 y -500] " << (r3 ? "PASS" : "FAIL") << endl;
+    if (!r3) todoOk = false;
+
+    // Prueba unitaria 4: Valor limite minimo (0.01)
+    bool r4 = transf.procesarCobro(0.01, folio);
+    cout << "[CP-04 Monto minimo 0.01] " << (r4 ? "PASS" : "FAIL") << endl;
+    if (!r4) todoOk = false;
+
+    // Prueba unitaria 5: Monto superior al limite maximo permitido
+    bool r5 = !tarjeta.procesarCobro(MONTO_MAXIMO + 1.0, folio);
+    cout << "[CP-05 Rechazo monto mayor al limite] " << (r5 ? "PASS" : "FAIL") << endl;
+    if (!r5) todoOk = false;
+
+    // Prueba de integracion: Fabrica + Producto + Cliente
+    FabricaDePagos* fab = new FabricaPagoTarjeta();
+    MetodoPago* p = fab->crearPago();
+    bool r6 = p->procesarCobro(1000, folio);
+    delete p;
+    delete fab;
+    cout << "[CP-06 Integracion FabricaTarjeta + Pago] " << (r6 ? "PASS" : "FAIL") << endl;
+    if (!r6) todoOk = false;
+
+    cout << "====================================================\n" << endl;
+    return todoOk;
 }
 
-int ejecutarPruebasCI() {
-    int fallos = 0;
-
-    // CP-01: Tarjeta con monto valido
-    if (!ejecutarValidacion(1, 1500.0)) {
-        std::cerr << "Fallo en CP-01\n";
-        ++fallos;
+// 5. PROGRAMA PRINCIPAL (CLIENTE)
+int main(int argc, char* argv[]) {
+    if (argc > 1 && string(argv[1]) == "--test") {
+        return ejecutarPruebasAutomaticas() ? 0 : 1;
     }
 
-    // CP-02: Transferencia con monto valido
-    if (!ejecutarValidacion(2, 25000.0)) {
-        std::cerr << "Fallo en CP-02\n";
-        ++fallos;
-    }
+    cout << "===========================================" << endl;
+    cout << " MODULO DE PAGOS - SISTEMA COMERCIAL " << endl;
+    cout << "===========================================" << endl;
+    cout << "1. Tarjeta de Credito/Debito" << endl;
+    cout << "2. Transferencia Bancaria" << endl;
+    cout << "3. Ejecutar suite de pruebas " << endl;
+    cout << "Opcion: ";
 
-    // CP-03: Monto cero o negativo debe rechazarse
-    if (ejecutarValidacion(1, -10.0)) {
-        std::cerr << "Fallo en CP-03\n";
-        ++fallos;
-    }
-
-    // CP-04: Monto superior al limite maximo debe rechazarse
-    if (ejecutarValidacion(2, MONTO_MAXIMO + 1.0)) {
-        std::cerr << "Fallo en CP-04\n";
-        ++fallos;
-    }
-
-    // CP-05: Metodo de pago inexistente debe rechazarse
-    if (ejecutarValidacion(9, 500.0)) {
-        std::cerr << "Fallo en CP-05\n";
-        ++fallos;
-    }
-
-    if (fallos == 0) {
-        std::cout << "Todas las pruebas CI pasaron correctamente.\n";
+    int opcion;
+    if (!leerEntero(opcion)) {
+        cout << "[Error] Debe ingresar un numero valido." << endl;
         return 0;
     }
 
-    return 1;
-}
-
-int main(int argc, char* argv[]) {
-    if (argc > 1 && std::string(argv[1]) == "--test") {
-        return ejecutarPruebasCI();
+    if (opcion == 3) {
+        ejecutarPruebasAutomaticas();
+        return 0;
     }
 
-    int opcion = 0;
-    double monto = 0.0;
-
-    std::cout << "=== MODULO DE PAGOS ===\n";
-    std::cout << "1. Tarjeta\n";
-    std::cout << "2. Transferencia\n";
-    std::cout << "Seleccione metodo: ";
-
-    if (!(std::cin >> opcion)) {
-        std::cout << "Entrada invalida.\n";
-        return 1;
+    if (opcion != 1 && opcion != 2) {
+        cout << "[Error] Opcion de pago invalida." << endl;
+        return 0;
     }
 
-    std::cout << "Ingrese monto: ";
-    if (!(std::cin >> monto)) {
-        std::cout << "Monto invalido.\n";
-        return 1;
+    double monto;
+    cout << "Ingrese el monto a pagar (RD$): ";
+    if (!leerMonto(monto)) {
+        cout << "[Error] Monto no valido (ingrese un numero)." << endl;
+        return 0;
     }
 
-    return ejecutarValidacion(opcion, monto) ? 0 : 1;
+    cout << "-------------------------------------------" << endl;
+    FabricaDePagos* fabrica = nullptr;
+    if (opcion == 1) {
+        fabrica = new FabricaPagoTarjeta();
+    } else {
+        fabrica = new FabricaPagoTransferencia();
+    }
+
+    MetodoPago* pago = fabrica->crearPago();
+    string folio;
+    bool exito = pago->procesarCobro(monto, folio);
+    if (exito) {
+        cout << "Estado final: Transaccion completada (Folio: " << folio << ")." << endl;
+    } else {
+        cout << "Estado final: Transaccion rechazada." << endl;
+    }
+
+    delete pago;
+    delete fabrica;
+    return 0;
 }
