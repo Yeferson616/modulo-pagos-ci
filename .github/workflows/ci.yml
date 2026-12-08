@@ -1,0 +1,21 @@
+name: CI Modulo de Pagos C++
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar codigo del repositorio
+        uses: actions/checkout@v4
+
+      - name: Compilar modulo de pagos con g++
+        run: g++ -std=c++17 -Wall -Wextra -Werror src/main.cpp -o pagos_app
+
+      - name: Ejecutar suite de validacion CI
+        run: ./pagos_app --test
