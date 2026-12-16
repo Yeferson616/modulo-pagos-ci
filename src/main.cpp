@@ -2,6 +2,7 @@
 #include <string>
 #include <limits>
 #include <cmath>
+#include <memory>
 using namespace std;
 
 constexpr double MONTO_MAXIMO = 1000000.0;
@@ -62,22 +63,22 @@ public:
 // 3. FABRICA ABSTRACTA (FACTORY METHOD)
 class FabricaDePagos {
 public:
-    virtual MetodoPago* crearPago() = 0;
+    virtual unique_ptr<MetodoPago> crearPago() = 0;
     virtual ~FabricaDePagos() {}
 };
 
 // 4. FABRICAS CONCRETAS
 class FabricaPagoTarjeta : public FabricaDePagos {
 public:
-    MetodoPago* crearPago() override {
-        return new PagoConTarjeta();
+    unique_ptr<MetodoPago> crearPago() override {
+        return make_unique<PagoConTarjeta>();
     }
 };
 
 class FabricaPagoTransferencia : public FabricaDePagos {
 public:
-    MetodoPago* crearPago() override {
-        return new PagoConTransferencia();
+    unique_ptr<MetodoPago> crearPago() override {
+        return make_unique<PagoConTransferencia>();
     }
 };
 
@@ -131,11 +132,9 @@ bool ejecutarPruebasAutomaticas() {
     cout << "[CP-05 Rechazo monto mayor al limite] " << (r5 ? "PASS" : "FAIL") << endl;
     if (!r5) todoOk = false;
 
-    FabricaDePagos* fab = new FabricaPagoTarjeta();
-    MetodoPago* p = fab->crearPago();
+    auto fab = make_unique<FabricaPagoTarjeta>();
+    auto p = fab->crearPago();
     bool r6 = p->procesarCobro(1000, folio);
-    delete p;
-    delete fab;
     cout << "[CP-06 Integracion FabricaTarjeta + Pago] " << (r6 ? "PASS" : "FAIL") << endl;
     if (!r6) todoOk = false;
 
@@ -181,14 +180,14 @@ int main(int argc, char* argv[]) {
     }
 
     cout << "-------------------------------------------" << endl;
-    FabricaDePagos* fabrica = nullptr;
+    unique_ptr<FabricaDePagos> fabrica;
     if (opcion == 1) {
-        fabrica = new FabricaPagoTarjeta();
+        fabrica = make_unique<FabricaPagoTarjeta>();
     } else {
-        fabrica = new FabricaPagoTransferencia();
+        fabrica = make_unique<FabricaPagoTransferencia>();
     }
 
-    MetodoPago* pago = fabrica->crearPago();
+    auto pago = fabrica->crearPago();
     string folio;
     bool exito = pago->procesarCobro(monto, folio);
     if (exito) {
@@ -197,7 +196,5 @@ int main(int argc, char* argv[]) {
         cout << "Estado final: Transaccion rechazada." << endl;
     }
 
-    delete pago;
-    delete fabrica;
     return 0;
 }
